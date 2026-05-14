@@ -7,10 +7,14 @@ export interface Plant {
   scientificName: string
   imageUrl: string
   healthScore: number
+  confidence?: number
+  description?: string
   wateringSchedule: string
   sunlightNeeds: string
   soilType: string
   diseaseStatus: string
+  diseaseConfidence?: number
+  careInstructions?: string
   lastWatered: Date
   notes: string
   climateCompatibility: number

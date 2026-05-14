@@ -8,9 +8,11 @@ import type { WeatherData } from '@/Services/weaterService'
 interface WeatherDisplayProps {
   weather: WeatherData | null
   isLoading: boolean
+  error?: string | null
+  onRetry?: () => void
 }
 
-const WeatherDisplay: React.FC<WeatherDisplayProps> = ({ weather, isLoading }) => {
+const WeatherDisplay: React.FC<WeatherDisplayProps> = ({ weather, isLoading, error, onRetry }) => {
   if (isLoading) {
     return (
       <Card>
@@ -22,9 +24,20 @@ const WeatherDisplay: React.FC<WeatherDisplayProps> = ({ weather, isLoading }) =
   if (!weather) {
     return (
       <Card>
-        <p className="text-center text-gray-600 dark:text-gray-400">
-          Unable to fetch weather data
-        </p>
+        <div className="text-center space-y-4">
+          <p className="text-gray-600 dark:text-gray-400">
+            {error || 'Unable to fetch weather data'}
+          </p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="text-sm font-semibold text-eco-green hover:underline"
+            >
+              Retry weather
+            </button>
+          )}
+        </div>
       </Card>
     )
   }

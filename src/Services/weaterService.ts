@@ -44,6 +44,10 @@ interface OpenWeatherForecastResponse {
 
 export const weatherService = {
   async getCurrentWeather(lat: number, lon: number): Promise<WeatherData> {
+    if (!OPENWEATHER_API_KEY) {
+      throw new Error('OpenWeather API key is missing')
+    }
+
     try {
       const response = await axios.get<OpenWeatherCurrentResponse>(`${WEATHER_API_BASE}/weather`, {
         params: {
@@ -74,7 +78,45 @@ export const weatherService = {
     }
   },
 
+  async getCurrentWeatherByCity(city: string): Promise<WeatherData> {
+    if (!OPENWEATHER_API_KEY) {
+      throw new Error('OpenWeather API key is missing')
+    }
+
+    try {
+      const response = await axios.get<OpenWeatherCurrentResponse>(`${WEATHER_API_BASE}/weather`, {
+        params: {
+          q: city,
+          appid: OPENWEATHER_API_KEY,
+          units: 'metric',
+        },
+      })
+
+      const data = response.data
+      const alerts = this.generateWeatherAlerts(data)
+
+      return {
+        temp: Math.round(data.main.temp),
+        feelsLike: Math.round(data.main.feels_like),
+        humidity: data.main.humidity,
+        pressure: data.main.pressure,
+        windSpeed: Math.round(data.wind.speed * 3.6),
+        description: data.weather[0].main,
+        icon: data.weather[0].icon,
+        city: data.name,
+        alerts,
+      }
+    } catch (error) {
+      console.error('Weather city fetch error:', error)
+      throw error
+    }
+  },
+
   async getForecast(lat: number, lon: number): Promise<unknown[]> {
+    if (!OPENWEATHER_API_KEY) {
+      throw new Error('OpenWeather API key is missing')
+    }
+
     try {
       const response = await axios.get<OpenWeatherForecastResponse>(`${WEATHER_API_BASE}/forecast`, {
         params: {

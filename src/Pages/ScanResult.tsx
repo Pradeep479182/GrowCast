@@ -44,6 +44,11 @@ const ScanResults: React.FC = () => {
     visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
   }
 
+  const careSteps = plant?.careInstructions
+    ?.split('\n')
+    .map((step) => step.trim())
+    .filter(Boolean) || []
+
   if (loading) {
     return (
       <motion.div className="min-h-screen bg-eco-light dark:bg-eco-dark flex items-center justify-center">
@@ -87,6 +92,16 @@ const ScanResults: React.FC = () => {
             />
             <h2 className="heading-md mb-2">{plant.name}</h2>
             <p className="text-gray-600 dark:text-gray-400 mb-4">{plant.scientificName}</p>
+            {typeof plant.confidence === 'number' && (
+              <p className="text-sm font-semibold text-eco-green mb-4">
+                Identification confidence: {plant.confidence}%
+              </p>
+            )}
+            {plant.description && (
+              <p className="text-gray-700 dark:text-gray-300 mb-6">
+                {plant.description}
+              </p>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
               <div className="bg-white/5 p-4 rounded-lg">
@@ -123,8 +138,21 @@ const ScanResults: React.FC = () => {
                   <p className="font-semibold text-red-600 dark:text-red-400">Health Alert</p>
                   <p className="text-sm text-red-600/80 dark:text-red-400/80">
                     {plant.diseaseStatus}
+                    {typeof plant.diseaseConfidence === 'number' && ` (${plant.diseaseConfidence}% confidence)`}
                   </p>
                 </div>
+              </motion.div>
+            )}
+
+            {plant.diseaseStatus === 'Healthy' && (
+              <motion.div
+                variants={itemVariants}
+                className="bg-eco-green/10 border border-eco-green/20 p-4 rounded-lg mb-6"
+              >
+                <p className="font-semibold text-eco-green">No major disease detected</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Keep following the care steps below and monitor for yellowing, leaf spots, wilting, or pests.
+                </p>
               </motion.div>
             )}
 
@@ -141,6 +169,22 @@ const ScanResults: React.FC = () => {
                 <p className="text-gray-600 dark:text-gray-400">{plant.notes || 'No notes yet'}</p>
               </div>
             </div>
+
+            {careSteps.length > 0 && (
+              <div className="mt-6 pt-6 border-t border-white/10">
+                <h3 className="font-semibold mb-3">How to solve it step by step</h3>
+                <div className="space-y-2">
+                  {careSteps.map((step, index) => (
+                    <p
+                      key={`${step}-${index}`}
+                      className="rounded-lg bg-white/5 p-3 text-sm text-gray-700 dark:text-gray-300"
+                    >
+                      {step}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
           </Card>
         </motion.div>
 

@@ -24,16 +24,31 @@ const Dashboard: React.FC = () => {
   const { setPlants } = usePlantStore()
   const [weather, setWeather] = useState<WeatherData | null>(null)
   const [weatherLoading, setWeatherLoading] = useState(true)
+  const [weatherError, setWeatherError] = useState<string | null>(null)
   const [userPlants, setUserPlants] = useState<Plant[]>([])
   const [plantsLoading, setPlantsLoading] = useState(true)
 
   useEffect(() => {
+    const fetchFallbackWeather = async () => {
+      try {
+        const weatherData = await weatherService.getCurrentWeatherByCity('Colombo')
+        setWeather(weatherData)
+        setWeatherError(null)
+      } catch (error) {
+        console.error('Weather fallback fetch error:', error)
+        setWeatherError('Unable to fetch weather. Check location permission and OpenWeather API key.')
+      } finally {
+        setWeatherLoading(false)
+      }
+    }
+
     const initializeDashboard = async () => {
       // Get user location and fetch weather
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           async (position) => {
             try {
+              setWeatherError(null)
               const weatherData = await weatherService.getCurrentWeather(
                 position.coords.latitude,
                 position.coords.longitude
@@ -41,15 +56,22 @@ const Dashboard: React.FC = () => {
               setWeather(weatherData)
             } catch (error) {
               console.error('Weather fetch error:', error)
+              setWeatherError('Unable to fetch current location weather. Showing Colombo weather instead.')
+              await fetchFallbackWeather()
+              return
             } finally {
               setWeatherLoading(false)
             }
           },
           (error) => {
             console.error('Geolocation error:', error)
-            setWeatherLoading(false)
+            setWeatherError('Location permission was blocked. Showing Colombo weather instead.')
+            fetchFallbackWeather()
           }
         )
+      } else {
+        setWeatherError('Geolocation is unavailable. Showing Colombo weather instead.')
+        fetchFallbackWeather()
       }
 
       // Fetch user plants
@@ -142,7 +164,23 @@ const Dashboard: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 space-y-8 pb-8">
         {/* Weather Section */}
         <motion.div variants={itemVariants}>
-          <WeatherDisplay weather={weather} isLoading={weatherLoading} />
+          <WeatherDisplay
+            weather={weather}
+            isLoading={weatherLoading}
+            error={weatherError}
+            onRetry={() => {
+              setWeatherLoading(true)
+              setWeather(null)
+              setWeatherError(null)
+              weatherService.getCurrentWeatherByCity('Colombo')
+                .then((weatherData) => setWeather(weatherData))
+                .catch((error) => {
+                  console.error('Weather retry error:', error)
+                  setWeatherError('Unable to fetch weather. Check your OpenWeather API key.')
+                })
+                .finally(() => setWeatherLoading(false))
+            }}
+          />
         </motion.div>
 
         {/* Quick Actions */}

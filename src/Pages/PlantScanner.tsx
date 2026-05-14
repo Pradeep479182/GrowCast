@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -17,50 +17,75 @@ const PlantScanner: React.FC = () => {
   const { user } = useAuthStore()
   const [loading, setLoading] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
+  const [scanStatus, setScanStatus] = useState('Preparing scan...')
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
 
+  useEffect(() => {
+    if (isCameraOpen && videoRef.current && cameraStream) {
+      videoRef.current.srcObject = cameraStream
+    }
+  }, [cameraStream, isCameraOpen])
+
+  useEffect(() => {
+    return () => {
+      cameraStream?.getTracks().forEach((track) => track.stop())
+    }
+  }, [cameraStream])
+
+  const readFileAsDataUrl = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(new Error('Failed to read selected image'))
+      reader.readAsDataURL(file)
+    })
+
   const handleImageProcessing = async (file: File) => {
-    if (!user) return
+    if (!user) {
+      toast.error('Please sign in before scanning a plant')
+      return
+    }
 
     setLoading(true)
+    setScanStatus('Reading image...')
+
     try {
-      const reader = new FileReader()
-      reader.onload = async (e) => {
-        const base64 = e.target?.result as string
-        setPreview(base64)
+      const base64 = await readFileAsDataUrl(file)
+      setPreview(base64)
 
-        try {
-          // Identify the plant
-          const identification = await plantIdentificationService.identifyPlant(base64)
+      setScanStatus('Identifying plant...')
+      const identification = await plantIdentificationService.identifyPlant(base64)
 
-          // Upload image to Firebase
-          const imageUrl = await plantService.uploadPlantImage(file, user.uid)
+      setScanStatus('Saving scan...')
+      const imageUrl = await plantService.uploadPlantImage(file, user.uid)
 
-          // Save plant to Firestore
-          const plantId = await plantService.addPlant(user.uid, {
-            name: identification.plantName,
-            scientificName: identification.scientificName,
-            imageUrl,
-            healthScore: identification.healthScore,
-            wateringSchedule: identification.wateringNeeds,
-            sunlightNeeds: identification.sunlightRequirements,
-            soilType: identification.soilType,
-            diseaseStatus: identification.possibleDisease || 'Healthy',
-            lastWatered: new Date(),
-            notes: '',
-            climateCompatibility: identification.climateCompatibility,
-          })
+      const plantId = await plantService.addPlant(user.uid, {
+        name: identification.plantName,
+        scientificName: identification.scientificName,
+        imageUrl,
+        healthScore: identification.healthScore,
+        confidence: identification.confidence,
+        description: identification.description,
+        wateringSchedule: identification.wateringNeeds,
+        sunlightNeeds: identification.sunlightRequirements,
+        soilType: identification.soilType,
+        diseaseStatus: identification.possibleDisease || 'Healthy',
+        diseaseConfidence: identification.diseaseConfidence,
+        careInstructions: identification.careInstructions,
+        lastWatered: new Date(),
+        notes: '',
+        climateCompatibility: identification.climateCompatibility,
+      })
 
-          toast.success('Plant identified and saved!')
-          navigate(`/scan-results/${plantId}`)
-        } catch (error) {
-          console.error('Identification error:', error)
-          toast.error('Failed to identify plant')
-        }
-      }
-      reader.readAsDataURL(file)
+      toast.success('Plant identified and saved!')
+      navigate(`/scan-results/${plantId}`)
+    } catch (error) {
+      console.error('Identification error:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to identify plant')
     } finally {
       setLoading(false)
     }
@@ -76,13 +101,17 @@ const PlantScanner: React.FC = () => {
   const openCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        setIsCameraOpen(true)
-      }
+      setCameraStream(stream)
+      setIsCameraOpen(true)
     } catch {
       toast.error('Failed to access camera')
     }
+  }
+
+  const closeCamera = () => {
+    cameraStream?.getTracks().forEach((track) => track.stop())
+    setCameraStream(null)
+    setIsCameraOpen(false)
   }
 
   const capturePhoto = () => {
@@ -97,7 +126,7 @@ const PlantScanner: React.FC = () => {
           if (blob) {
             const file = new File([blob], 'capture.jpg', { type: 'image/jpeg' })
             handleImageProcessing(file)
-            setIsCameraOpen(false)
+            closeCamera()
           }
         })
       }
@@ -134,8 +163,14 @@ const PlantScanner: React.FC = () => {
       <div className="max-w-2xl mx-auto">
         {loading ? (
           <motion.div variants={itemVariants}>
-            <Card>
-              <LoadingSpinner message="Analyzing plant..." />
+            <Card className="space-y-6">
+              {preview && (
+                <div className="relative overflow-hidden rounded-lg">
+                  <img src={preview} alt="Plant scan preview" className="w-full max-h-[60vh] object-cover" />
+                  <div className="absolute inset-0 bg-eco-dark/45" />
+                </div>
+              )}
+              <LoadingSpinner message={scanStatus} />
             </Card>
           </motion.div>
         ) : isCameraOpen ? (
@@ -159,7 +194,7 @@ const PlantScanner: React.FC = () => {
                   <Button
                     variant="outline"
                     className="flex-1"
-                    onClick={() => setIsCameraOpen(false)}
+                    onClick={closeCamera}
                   >
                     Cancel
                   </Button>
