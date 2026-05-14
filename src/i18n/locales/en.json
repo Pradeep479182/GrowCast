@@ -1,0 +1,38 @@
+{
+  "common": {
+    "logout": "Logout",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome back",
+    "myPlants": "My Plants",
+    "addPlant": "Add Plant",
+    "noPlants": "No plants yet",
+    "weatherAlerts": "Weather Alerts",
+    "noAlerts": "No active alerts"
+  },
+  "scanner": {
+    "title": "Plant Scanner",
+    "chooseMethod": "How would you like to scan?",
+    "useCamera": "Use Camera",
+    "uploadImage": "Upload Image"
+  },
+  "login": {
+    "signIn": "Sign In",
+    "signUp": "Sign Up"
+  },
+  "diary": {
+    "title": "Plant Diary",
+    "addEntry": "Add Entry"
+  },
+  "notifications": {
+    "title": "Notifications"
+  }
+}
